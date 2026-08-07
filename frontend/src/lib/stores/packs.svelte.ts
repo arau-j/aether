@@ -16,6 +16,14 @@ let error = $state<string>('');
 // wallpaper card; consumed by the shared AddToPackDialog mounted once in App.
 let pendingImage = $state<string>('');
 
+/** A pack slot waiting to be filled from a wallpaper browser. */
+export type SlotTarget = {pack: string; scene: string; output: string};
+
+// The inverse flow of pendingImage: the Packs tab picks the destination first,
+// then sends the user to a browser to choose the image. While this is set, a
+// wallpaper card's primary action fills this slot instead of opening the dialog.
+let pendingSlot = $state<SlotTarget | null>(null);
+
 // --- Getters ---
 export const getPacksAvailable = (): boolean => available;
 export const getOutputs = (): string[] => outputs;
@@ -42,6 +50,34 @@ export function setPacksError(message: string): void {
 }
 
 export const getPendingImage = (): string => pendingImage;
+
+export const getPendingSlot = (): SlotTarget | null => pendingSlot;
+
+/** Start "fill this slot from a browser" mode. */
+export function setPendingSlot(target: SlotTarget): void {
+    pendingSlot = target;
+}
+
+export function clearPendingSlot(): void {
+    pendingSlot = null;
+}
+
+/**
+ * Fills the slot being targeted with an already-downloaded local image, then
+ * leaves targeting mode. Returns the slot it filled so callers can report it.
+ */
+export async function fillPendingSlot(
+    imagePath: string
+): Promise<SlotTarget | null> {
+    const target = pendingSlot;
+    if (!target) return null;
+
+    const {AssignPackImage} = await import('../../../wailsjs/go/main/App');
+    await AssignPackImage(target.pack, target.scene, target.output, imagePath);
+    pendingSlot = null;
+    await refreshPacks();
+    return target;
+}
 
 /** Opens the "add to pack" dialog for an already-downloaded local image. */
 export function openAddToPack(imagePath: string): void {

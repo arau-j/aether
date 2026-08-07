@@ -1,6 +1,6 @@
 <script lang="ts">
     import {onMount} from 'svelte';
-    import {showToast} from '$lib/stores/ui.svelte';
+    import {showToast, setActiveTab} from '$lib/stores/ui.svelte';
     import {
         getCachedThumbnail,
         loadThumbnail,
@@ -21,9 +21,12 @@
         getCurrentPack,
         getSelectedPack,
         setSelectedPack,
+        setPendingSlot,
     } from '$lib/stores/packs.svelte';
 
     let busy = $state(false);
+    // Which slot's replace menu is open, as `${scene}|${output}`; '' for none.
+    let openSlotMenu = $state('');
 
     let packs = $derived(getPacks());
     let pack = $derived(getCurrentPack());
@@ -106,8 +109,9 @@
         });
     }
 
-    async function handleAssign(scene: string, output: string) {
+    async function handleReplaceFromFile(scene: string, output: string) {
         if (!pack) return;
+        openSlotMenu = '';
         const {OpenFileDialog} = await import(
             '../../../../wailsjs/go/main/App'
         );
@@ -119,6 +123,15 @@
             );
             await AssignPackImage(pack!.name, scene, output, path);
         });
+    }
+
+    // Remember the destination, then hand the user to the wallhaven browser.
+    // Picking a wallpaper there fills this slot and comes back.
+    function handleReplaceFromWallhaven(scene: string, output: string) {
+        if (!pack) return;
+        openSlotMenu = '';
+        setPendingSlot({pack: pack.name, scene, output});
+        setActiveTab('wallhaven');
     }
 
     async function handleClear(scene: string, output: string) {
@@ -288,14 +301,20 @@
                         <div class="flex flex-wrap gap-2">
                             {#each outputs as output (output)}
                                 {@const path = scene.images?.[output] ?? ''}
-                                <div class="w-40">
+                                {@const slotKey = `${scene.name}|${output}`}
+                                <div class="relative w-40">
                                     <button
-                                        class="border-border hover:border-border-focus relative block h-24 w-full overflow-hidden border"
+                                        class="border-border hover:border-border-focus focus-visible:border-accent relative block h-24 w-full overflow-hidden border opacity-100 outline-none transition-all duration-150 active:opacity-80 disabled:opacity-50"
                                         onclick={() =>
-                                            handleAssign(scene.name, output)}
+                                            (openSlotMenu =
+                                                openSlotMenu === slotKey
+                                                    ? ''
+                                                    : slotKey)}
                                         disabled={busy}
+                                        aria-haspopup="menu"
+                                        aria-expanded={openSlotMenu === slotKey}
                                         title={path
-                                            ? `${output} — ${path}\nClick to replace`
+                                            ? `${output} — ${path}\nClick for replace options`
                                             : `${output} — click to choose a wallpaper`}
                                     >
                                         {#if path && getCachedThumbnail(path)}
@@ -327,16 +346,61 @@
                                         </span>
                                     </button>
 
-                                    {#if path}
-                                        <button
-                                            class="text-fg-dimmed hover:text-fg-primary mt-1 w-full text-left text-[10px]"
-                                            onclick={() =>
-                                                handleClear(scene.name, output)}
-                                            disabled={busy}
-                                            title="Clear this display for this scene"
+                                    {#if openSlotMenu === slotKey}
+                                        <!-- Click-away scrim, then the menu —
+                                             same anatomy as TagPicker. -->
+                                        <div
+                                            class="fixed inset-0 z-40"
+                                            role="presentation"
+                                            onclick={() => (openSlotMenu = '')}
+                                        ></div>
+                                        <div
+                                            class="border-border-focus bg-bg-secondary absolute left-0 top-full z-50 mt-1 min-w-[180px] border shadow-xl"
+                                            role="menu"
+                                            tabindex="-1"
+                                            onkeydown={e => {
+                                                if (e.key === 'Escape')
+                                                    openSlotMenu = '';
+                                            }}
                                         >
-                                            clear
-                                        </button>
+                                            <button
+                                                class="text-fg-primary hover:bg-bg-hover focus-visible:bg-bg-hover active:bg-bg-elevated block w-full px-2 py-1.5 text-left text-[11px] outline-none transition-colors duration-150"
+                                                role="menuitem"
+                                                onclick={() =>
+                                                    handleReplaceFromWallhaven(
+                                                        scene.name,
+                                                        output
+                                                    )}
+                                            >
+                                                Replace from Wallhaven…
+                                            </button>
+                                            <button
+                                                class="text-fg-primary hover:bg-bg-hover focus-visible:bg-bg-hover active:bg-bg-elevated block w-full px-2 py-1.5 text-left text-[11px] outline-none transition-colors duration-150"
+                                                role="menuitem"
+                                                onclick={() =>
+                                                    handleReplaceFromFile(
+                                                        scene.name,
+                                                        output
+                                                    )}
+                                            >
+                                                Replace from file…
+                                            </button>
+                                            {#if path}
+                                                <button
+                                                    class="text-destructive hover:bg-bg-hover focus-visible:bg-bg-hover active:bg-bg-elevated border-border block w-full border-t px-2 py-1.5 text-left text-[11px] outline-none transition-colors duration-150"
+                                                    role="menuitem"
+                                                    onclick={() => {
+                                                        openSlotMenu = '';
+                                                        handleClear(
+                                                            scene.name,
+                                                            output
+                                                        );
+                                                    }}
+                                                >
+                                                    Clear this display
+                                                </button>
+                                            {/if}
+                                        </div>
                                     {/if}
                                 </div>
                             {/each}

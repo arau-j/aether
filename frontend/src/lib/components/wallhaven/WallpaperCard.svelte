@@ -9,7 +9,12 @@
     import {getIsApplying} from '$lib/stores/theme.svelte';
     import {openURL} from '$lib/utils/browser';
     import {observeIntersection} from '$lib/utils/intersection';
-    import {openAddToPack, getPacksAvailable} from '$lib/stores/packs.svelte';
+    import {
+        openAddToPack,
+        getPacksAvailable,
+        getPendingSlot,
+        fillPendingSlot,
+    } from '$lib/stores/packs.svelte';
 
     let {wallpaper, onpreview}: {wallpaper: any; onpreview: () => void} =
         $props();
@@ -57,6 +62,33 @@
             showToast('Wallpaper selected — click Extract to generate palette');
         } catch (e: any) {
             showToast('Failed to download wallpaper');
+        } finally {
+            isDownloading = false;
+        }
+    }
+
+    // Targeting mode: the Packs tab already chose the destination, so skip the
+    // dialog — download, fill the slot, and go back to where the user started.
+    async function handleUseForSlot(event: MouseEvent) {
+        event.stopPropagation();
+        if (isDownloading) return;
+        isDownloading = true;
+        try {
+            const {DownloadWallpaper} = await import(
+                '../../../../wailsjs/go/main/App'
+            );
+            const localPath = await DownloadWallpaper(wallpaper.path);
+            const filled = await fillPendingSlot(localPath);
+            if (filled) {
+                showToast(
+                    `Set on ${filled.output} — ${filled.pack} / ${filled.scene}`
+                );
+                setActiveTab('packs');
+            }
+        } catch (e) {
+            showToast(
+                `Failed to set wallpaper: ${e instanceof Error ? e.message : String(e)}`
+            );
         } finally {
             isDownloading = false;
         }
@@ -232,14 +264,29 @@
     <div
         class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/60 opacity-0 transition-opacity duration-150 group-hover:opacity-100"
     >
-        <button
-            class="bg-accent hover:bg-accent-hover text-accent-fg pointer-events-auto min-w-[7rem] px-4 py-1.5 text-[11px] font-medium transition-colors disabled:opacity-50"
-            onclick={handleUse}
-            disabled={isDownloading}
-            title="Download, set as wallpaper, and open in editor"
-        >
-            {isDownloading ? 'Loading…' : 'Use'}
-        </button>
+        {#if getPendingSlot()}
+            <!-- Targeting a pack slot: that becomes the primary action, and it
+                 carries the same wording as the banner that started the flow. -->
+            <button
+                class="bg-accent hover:bg-accent-hover text-accent-fg focus-visible:ring-fg-primary pointer-events-auto min-w-[7rem] px-4 py-1.5 text-[11px] font-medium outline-none transition-colors duration-150 focus-visible:ring-1 disabled:opacity-50"
+                onclick={handleUseForSlot}
+                disabled={isDownloading}
+                title={`Download and set this on ${getPendingSlot()!.output} in ${getPendingSlot()!.pack} / ${getPendingSlot()!.scene}`}
+            >
+                {isDownloading
+                    ? 'Setting…'
+                    : `Use for ${getPendingSlot()!.output}`}
+            </button>
+        {:else}
+            <button
+                class="bg-accent hover:bg-accent-hover text-accent-fg focus-visible:ring-fg-primary pointer-events-auto min-w-[7rem] px-4 py-1.5 text-[11px] font-medium outline-none transition-colors duration-150 focus-visible:ring-1 disabled:opacity-50"
+                onclick={handleUse}
+                disabled={isDownloading}
+                title="Download, set as wallpaper, and open in editor"
+            >
+                {isDownloading ? 'Loading…' : 'Use'}
+            </button>
+        {/if}
         <div
             class="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 px-2 text-[10px] text-white/85"
         >

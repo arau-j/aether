@@ -15,6 +15,8 @@
     import EmptyState from '$lib/components/shared/EmptyState.svelte';
     import LoadingState from '$lib/components/shared/LoadingState.svelte';
     import SearchIcon from '$lib/components/shared/SearchIcon.svelte';
+    import {getPendingSlot, clearPendingSlot} from '$lib/stores/packs.svelte';
+    import {setActiveTab} from '$lib/stores/ui.svelte';
 
     let scrollContainer = $state<HTMLDivElement | null>(null);
     let sentinel = $state<HTMLDivElement | null>(null);
@@ -51,6 +53,38 @@
 </script>
 
 <div class="flex h-full flex-col">
+    {#if getPendingSlot()}
+        {@const slot = getPendingSlot()!}
+        <!-- Targeting mode: the Packs tab picked a destination and sent us here.
+             App chrome, so theme tokens rather than a fixed scrim. -->
+        <div
+            class="bg-accent-muted border-border flex items-center gap-2 border-b px-3 py-2"
+        >
+            <span class="text-fg-primary text-[12px]">
+                Choosing a wallpaper for
+                <span class="text-accent">{slot.pack} / {slot.scene}</span>
+                on
+                <span class="text-accent">{slot.output}</span>
+            </span>
+            <span class="text-fg-dimmed text-[11px]">
+                pick one below, or use “Use for {slot.output}” on a card
+            </span>
+
+            <span class="flex-1"></span>
+
+            <button
+                class="bg-bg-surface border-border text-fg-primary hover:bg-bg-hover focus-visible:border-accent active:bg-bg-elevated border px-2 py-1 text-[11px] outline-none transition-colors duration-150"
+                onclick={() => {
+                    clearPendingSlot();
+                    setActiveTab('packs');
+                }}
+                title="Leave the wallpaper unchanged and go back to Packs"
+            >
+                Cancel
+            </button>
+        </div>
+    {/if}
+
     <WallhavenFilters />
 
     <div class="flex-1 overflow-y-auto p-3" bind:this={scrollContainer}>
