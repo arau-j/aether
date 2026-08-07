@@ -354,3 +354,98 @@ func TestShuffleFalseSurvivesRoundTrip(t *testing.T) {
 		t.Errorf("scene shuffle = %v, want explicit false", got.Scenes[0].Shuffle)
 	}
 }
+
+func TestRenamePack(t *testing.T) {
+	s := newTestService(t)
+	if _, err := s.Create("old", []string{"DP-1"}, ""); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	_ = s.AddScene("old", "a")
+
+	if err := s.Rename("old", "new"); err != nil {
+		t.Fatalf("Rename: %v", err)
+	}
+	if _, err := s.Get("old"); err == nil {
+		t.Error("old name still resolves")
+	}
+	got, err := s.Get("new")
+	if err != nil {
+		t.Fatalf("Get(new): %v", err)
+	}
+	// The name inside the file must follow the directory, or the CLI and the
+	// GUI disagree about what the pack is called.
+	if got.Name != "new" {
+		t.Errorf("pack.json name = %q, want new", got.Name)
+	}
+	if len(got.Scenes) != 1 {
+		t.Errorf("scenes lost in rename: %v", got.Scenes)
+	}
+}
+
+func TestRenamePackRefusesExisting(t *testing.T) {
+	s := newTestService(t)
+	_, _ = s.Create("a", []string{"DP-1"}, "")
+	_, _ = s.Create("b", []string{"DP-1"}, "")
+	if err := s.Rename("a", "b"); err == nil {
+		t.Error("rename onto an existing pack succeeded, want error")
+	}
+	if _, err := s.Get("a"); err != nil {
+		t.Error("failed rename should leave the source intact")
+	}
+}
+
+func TestRenamePackRejectsTraversal(t *testing.T) {
+	s := newTestService(t)
+	_, _ = s.Create("a", []string{"DP-1"}, "")
+	for _, bad := range []string{"../evil", "x/y", ""} {
+		if err := s.Rename("a", bad); err == nil {
+			t.Errorf("Rename to %q succeeded, want error", bad)
+		}
+	}
+}
+
+// Cycling walks the scene array in order, so a rename must not reorder it.
+func TestRenameScenePreservesOrder(t *testing.T) {
+	s := newTestService(t)
+	_, _ = s.Create("p", []string{"DP-1"}, "")
+	for _, n := range []string{"a", "b", "c"} {
+		_ = s.AddScene("p", n)
+	}
+
+	if err := s.RenameScene("p", "b", "zzz"); err != nil {
+		t.Fatalf("RenameScene: %v", err)
+	}
+	got, _ := s.Get("p")
+	names := []string{got.Scenes[0].Name, got.Scenes[1].Name, got.Scenes[2].Name}
+	want := []string{"a", "zzz", "c"}
+	if !slices.Equal(names, want) {
+		t.Errorf("scenes = %v, want %v", names, want)
+	}
+}
+
+func TestRenameSceneRefusesDuplicate(t *testing.T) {
+	s := newTestService(t)
+	_, _ = s.Create("p", []string{"DP-1"}, "")
+	_ = s.AddScene("p", "a")
+	_ = s.AddScene("p", "b")
+	if err := s.RenameScene("p", "a", "b"); err == nil {
+		t.Error("rename onto an existing scene succeeded, want error")
+	}
+}
+
+// A scene override must survive being renamed, or turning shuffle off for one
+// set silently reverts when you rename it.
+func TestRenameSceneKeepsShuffleOverride(t *testing.T) {
+	s := newTestService(t)
+	_, _ = s.Create("p", []string{"DP-1"}, "")
+	_ = s.AddScene("p", "a")
+	_ = s.SetSceneShuffle("p", "a", false, false)
+
+	if err := s.RenameScene("p", "a", "b"); err != nil {
+		t.Fatalf("RenameScene: %v", err)
+	}
+	got, _ := s.Get("p")
+	if got.Scenes[0].Shuffle == nil || *got.Scenes[0].Shuffle {
+		t.Errorf("shuffle override lost in rename: %v", got.Scenes[0].Shuffle)
+	}
+}

@@ -615,6 +615,17 @@ func (a *App) CreatePack(name string, outputs []string, primary string) (*packs.
 	return a.packs.Create(name, outputs, primary)
 }
 
+// RenamePack renames a pack, moving its directory. Re-apply the pack afterwards
+// to re-point the live state at the new path.
+func (a *App) RenamePack(oldName, newName string) error {
+	return a.packs.Rename(oldName, newName)
+}
+
+// RenameScene renames one scene, keeping its position in the cycling order.
+func (a *App) RenameScene(pack, oldName, newName string) error {
+	return a.packs.RenameScene(pack, oldName, newName)
+}
+
 // DeletePack removes a pack. Wallpaper files it referenced are left on disk.
 func (a *App) DeletePack(name string) error {
 	return a.packs.Delete(name)

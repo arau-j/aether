@@ -99,6 +99,47 @@
         });
     }
 
+    async function handleRenamePack() {
+        if (!pack) return;
+        const from = pack.name;
+        const to = window.prompt('Rename pack', from);
+        if (!to?.trim() || to.trim() === from) return;
+        await withBusy('Rename pack', async () => {
+            const {RenamePack} = await import(
+                '../../../../wailsjs/go/main/App'
+            );
+            await RenamePack(from, to.trim());
+            setSelectedPack(to.trim());
+            // Renaming moved the directory the live `pack` symlink points at,
+            // so re-apply to re-point it rather than leaving it dangling.
+            if (getActivePack() === from) {
+                const {ApplyPack} = await import(
+                    '../../../../wailsjs/go/main/App'
+                );
+                await ApplyPack(to.trim(), getActiveScene(), false);
+            }
+        });
+    }
+
+    async function handleRenameScene(scene: string) {
+        if (!pack) return;
+        const to = window.prompt('Rename set', scene);
+        if (!to?.trim() || to.trim() === scene) return;
+        await withBusy('Rename set', async () => {
+            const {RenameScene} = await import(
+                '../../../../wailsjs/go/main/App'
+            );
+            await RenameScene(pack!.name, scene, to.trim());
+            // `next` resolves the current position by scene name.
+            if (getActivePack() === pack!.name && getActiveScene() === scene) {
+                const {ApplyPack} = await import(
+                    '../../../../wailsjs/go/main/App'
+                );
+                await ApplyPack(pack!.name, to.trim(), false);
+            }
+        });
+    }
+
     async function handleRemoveScene(scene: string) {
         if (!pack) return;
         await withBusy('Remove scene', async () => {
@@ -264,6 +305,14 @@
                 Shuffle {(pack?.shuffle ?? true) ? 'on' : 'off'}
             </button>
             <button
+                class="bg-bg-surface border-border text-fg-primary hover:bg-bg-hover focus-visible:border-accent active:bg-bg-elevated border px-2 py-1 text-[12px] outline-none transition-colors duration-150"
+                onclick={handleRenamePack}
+                disabled={busy}
+                title="Rename this pack"
+            >
+                Rename
+            </button>
+            <button
                 class="bg-bg-surface border-border text-fg-primary hover:bg-bg-hover border px-2 py-1 text-[12px]"
                 onclick={handleAddScene}
                 disabled={busy}
@@ -308,9 +357,14 @@
                             : ''}"
                     >
                         <div class="mb-2 flex items-center gap-2">
-                            <span class="text-fg-primary text-[12px]">
+                            <button
+                                class="text-fg-primary hover:text-accent focus-visible:text-accent active:text-accent-hover text-left text-[12px] outline-none transition-colors duration-150"
+                                onclick={() => handleRenameScene(scene.name)}
+                                disabled={busy}
+                                title="Rename this set"
+                            >
                                 {scene.name}
-                            </span>
+                            </button>
                             {#if isActive}
                                 <span class="text-accent text-[11px]"
                                     >on screen</span

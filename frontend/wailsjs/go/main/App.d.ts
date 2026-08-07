@@ -152,6 +152,14 @@ export function ReadImageAsDataURL(arg1: string): Promise<string>;
 
 export function RemovePackScene(arg1: string, arg2: string): Promise<void>;
 
+export function RenamePack(arg1: string, arg2: string): Promise<void>;
+
+export function RenameScene(
+    arg1: string,
+    arg2: string,
+    arg3: string
+): Promise<void>;
+
 export function ResetState(): Promise<void>;
 
 export function SaveBlueprint(arg1: main.SaveBlueprintRequest): Promise<void>;

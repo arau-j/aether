@@ -231,6 +231,14 @@ export function RemovePackScene(arg1, arg2) {
     return window['go']['main']['App']['RemovePackScene'](arg1, arg2);
 }
 
+export function RenamePack(arg1, arg2) {
+    return window['go']['main']['App']['RenamePack'](arg1, arg2);
+}
+
+export function RenameScene(arg1, arg2, arg3) {
+    return window['go']['main']['App']['RenameScene'](arg1, arg2, arg3);
+}
+
 export function ResetState() {
     return window['go']['main']['App']['ResetState']();
 }

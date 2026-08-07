@@ -219,6 +219,60 @@ func (s *Service) Create(name string, outputs []string, primary string) (*Pack, 
 	return p, nil
 }
 
+// Rename moves a pack's directory and rewrites its name. The directory name is
+// the pack's identity — the CLI and the live `pack` symlink both address it
+// that way — so the caller must re-point live state; ApplyPack does that on the
+// next apply.
+func (s *Service) Rename(oldName, newName string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if err := validName(oldName); err != nil {
+		return err
+	}
+	if err := validName(newName); err != nil {
+		return err
+	}
+	if oldName == newName {
+		return nil
+	}
+	if _, err := os.Stat(s.packFile(newName)); err == nil {
+		return fmt.Errorf("pack %q already exists", newName)
+	}
+
+	p, err := s.read(oldName)
+	if err != nil {
+		return err
+	}
+	if err := os.Rename(filepath.Join(s.root, oldName), filepath.Join(s.root, newName)); err != nil {
+		return err
+	}
+	p.Name = newName
+	return s.write(p)
+}
+
+// RenameScene renames one scene in place, preserving its position so cycling
+// order is unchanged.
+func (s *Service) RenameScene(pack, oldName, newName string) error {
+	return s.mutate(pack, func(p *Pack) error {
+		if newName == "" {
+			return fmt.Errorf("scene name is empty")
+		}
+		if oldName == newName {
+			return nil
+		}
+		i := p.sceneIndex(oldName)
+		if i < 0 {
+			return fmt.Errorf("no scene %q in pack %q", oldName, pack)
+		}
+		if p.sceneIndex(newName) >= 0 {
+			return fmt.Errorf("scene %q already exists", newName)
+		}
+		p.Scenes[i].Name = newName
+		return nil
+	})
+}
+
 // Delete removes a pack directory.
 func (s *Service) Delete(name string) error {
 	s.mu.Lock()
