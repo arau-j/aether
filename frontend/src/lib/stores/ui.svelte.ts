@@ -5,6 +5,7 @@ export type Tab =
     | 'wallhaven'
     | 'local'
     | 'favorites'
+    | 'packs'
     | 'blueprints'
     | 'system'
     | 'about';

@@ -8,6 +8,9 @@
     import WallhavenBrowser from '$lib/components/wallhaven/WallhavenBrowser.svelte';
     import LocalBrowser from '$lib/components/local/LocalBrowser.svelte';
     import FavoritesView from '$lib/components/favorites/FavoritesView.svelte';
+    import PacksView from '$lib/components/packs/PacksView.svelte';
+    import AddToPackDialog from '$lib/components/packs/AddToPackDialog.svelte';
+    import {refreshPacks} from '$lib/stores/packs.svelte';
     import BlueprintsView from '$lib/components/blueprints/BlueprintsView.svelte';
     import OmarchyThemes from '$lib/components/blueprints/OmarchyThemes.svelte';
     import AboutView from '$lib/components/layout/AboutView.svelte';
@@ -41,6 +44,7 @@
         'wallhaven',
         'local',
         'favorites',
+        'packs',
         'blueprints',
         'system',
         'about',
@@ -172,6 +176,10 @@
             const tab = await GetFocusTab();
             if (tab && isValidTab(tab)) setActiveTab(tab);
         } catch {}
+
+        // Wallpaper-pack support decides whether cards show an "add to pack"
+        // action, so it has to be known before the first card renders.
+        void refreshPacks();
 
         // Overwrite module-load DEFAULT_PALETTE with backend defaults
         // before any user interaction so history starts clean.
@@ -443,6 +451,8 @@
                     <LocalBrowser />
                 {:else if activeTab === 'favorites'}
                     <FavoritesView />
+                {:else if activeTab === 'packs'}
+                    <PacksView />
                 {:else if activeTab === 'blueprints'}
                     <BlueprintsView />
                 {:else if activeTab === 'system'}
@@ -458,6 +468,7 @@
     {/if}
     <ActionBar />
     <Toast />
+    <AddToPackDialog />
     <KeymapDialog open={getKeymapOpen()} onclose={() => setKeymapOpen(false)} />
     <CommandPalette
         open={getCommandPaletteOpen()}

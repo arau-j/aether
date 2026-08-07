@@ -3,11 +3,14 @@
 import {color} from '../models';
 import {theme} from '../models';
 import {main} from '../models';
+import {packs} from '../models';
 import {favorites} from '../models';
 import {ipc} from '../models';
 import {omarchy} from '../models';
 import {wallpaper} from '../models';
 import {wallhaven} from '../models';
+
+export function AddPackScene(arg1: string, arg2: string): Promise<void>;
 
 export function AdjustPaletteColors(
     arg1: Array<string>,
@@ -18,9 +21,22 @@ export function ApplyBlueprint(arg1: string): Promise<theme.ApplyResult>;
 
 export function ApplyOmarchyThemeByName(arg1: string): Promise<void>;
 
+export function ApplyPack(
+    arg1: string,
+    arg2: string,
+    arg3: boolean
+): Promise<void>;
+
 export function ApplyTheme(
     arg1: main.ApplyThemeRequest
 ): Promise<theme.ApplyResult>;
+
+export function AssignPackImage(
+    arg1: string,
+    arg2: string,
+    arg3: string,
+    arg4: string
+): Promise<void>;
 
 export function BlueprintExists(arg1: string): Promise<boolean>;
 
@@ -42,7 +58,15 @@ export function ConfirmExternalImport(): Promise<void>;
 
 export function ContrastRatio(arg1: string, arg2: string): Promise<number>;
 
+export function CreatePack(
+    arg1: string,
+    arg2: Array<string>,
+    arg3: string
+): Promise<packs.Pack>;
+
 export function DeleteBlueprint(arg1: string): Promise<void>;
+
+export function DeletePack(arg1: string): Promise<void>;
 
 export function DownloadWallpaper(arg1: string): Promise<string>;
 
@@ -70,11 +94,17 @@ export function GetFocusTab(): Promise<string>;
 
 export function GetInitialState(): Promise<theme.StateSnapshot>;
 
-export function GetReleaseStatus(arg1: string): Promise<Record<string, any>>;
+export function GetPack(arg1: string): Promise<packs.Pack>;
+
+export function GetPacks(): Promise<Array<packs.Pack>>;
+
+export function GetPacksStatus(): Promise<main.PacksStatus>;
 
 export function GetPendingExternalImport(): Promise<main.ExternalImportPreview>;
 
 export function GetPreview(arg1: string): Promise<string>;
+
+export function GetReleaseStatus(arg1: string): Promise<Record<string, any>>;
 
 export function GetSettings(): Promise<Record<string, any>>;
 
@@ -120,6 +150,8 @@ export function PreviewExtractColors(
 
 export function ReadImageAsDataURL(arg1: string): Promise<string>;
 
+export function RemovePackScene(arg1: string, arg2: string): Promise<void>;
+
 export function ResetState(): Promise<void>;
 
 export function SaveBlueprint(arg1: main.SaveBlueprintRequest): Promise<void>;
@@ -139,6 +171,8 @@ export function SearchWallhaven(
 ): Promise<wallhaven.SearchResult>;
 
 export function SetExtractionMode(arg1: string): Promise<void>;
+
+export function SetPackBlueprint(arg1: string, arg2: string): Promise<void>;
 
 export function SetWallhavenAPIKey(arg1: string): Promise<void>;
 

@@ -9,6 +9,7 @@
     import {getIsApplying} from '$lib/stores/theme.svelte';
     import {openURL} from '$lib/utils/browser';
     import {observeIntersection} from '$lib/utils/intersection';
+    import {openAddToPack, getPacksAvailable} from '$lib/stores/packs.svelte';
 
     let {wallpaper, onpreview}: {wallpaper: any; onpreview: () => void} =
         $props();
@@ -55,6 +56,25 @@
             setActiveTab('editor');
             showToast('Wallpaper selected — click Extract to generate palette');
         } catch (e: any) {
+            showToast('Failed to download wallpaper');
+        } finally {
+            isDownloading = false;
+        }
+    }
+
+    // Packs need a real file on disk, so download first and hand the local path
+    // to the shared dialog for pack/scene/display selection.
+    async function handleAddToPack(event: MouseEvent) {
+        event.stopPropagation();
+        if (isDownloading) return;
+        isDownloading = true;
+        try {
+            const {DownloadWallpaper} = await import(
+                '../../../../wailsjs/go/main/App'
+            );
+            const localPath = await DownloadWallpaper(wallpaper.path);
+            openAddToPack(localPath);
+        } catch {
             showToast('Failed to download wallpaper');
         } finally {
             isDownloading = false;
@@ -149,6 +169,32 @@
             <line x1="8" y1="12" x2="16" y2="12"></line>
         </svg>
     </button>
+
+    <!-- Add to a wallpaper pack (per-display sets); hidden without the helper -->
+    {#if getPacksAvailable()}
+        <button
+            class="absolute left-9 top-1.5 z-10 flex h-7 w-7 items-center justify-center opacity-0 transition-all
+      duration-150 hover:!opacity-100 group-hover:opacity-60"
+            onclick={handleAddToPack}
+            disabled={isDownloading}
+            aria-label="Add to wallpaper pack"
+            title="Download and add to a wallpaper pack"
+        >
+            <svg
+                class="h-4 w-4 text-white"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+            >
+                <rect x="2" y="3" width="20" height="14" rx="2"></rect>
+                <line x1="8" y1="21" x2="16" y2="21"></line>
+                <line x1="12" y1="17" x2="12" y2="21"></line>
+            </svg>
+        </button>
+    {/if}
 
     <!-- Favorite heart — always visible in corner -->
     <button

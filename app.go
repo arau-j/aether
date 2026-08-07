@@ -17,6 +17,7 @@ import (
 	"aether/internal/extraction"
 	"aether/internal/favorites"
 	"aether/internal/omarchy"
+	"aether/internal/packs"
 	"aether/internal/platform"
 	"aether/internal/template"
 	"aether/internal/theme"
@@ -37,6 +38,7 @@ type App struct {
 	writer       *theme.Writer
 	blueprints   *blueprint.Service
 	favorites    *favorites.Service
+	packs        *packs.Service
 	wallhaven    *wallhaven.Client
 	batch        *batch.Processor
 	themeWatcher *theme.ThemeWatcher
@@ -94,6 +96,7 @@ func NewApp() *App {
 		writer:       theme.NewWriter(EmbeddedTemplates, "templates"),
 		blueprints:   blueprint.NewService(),
 		favorites:    favorites.NewService(),
+		packs:        packs.NewService(),
 		wallhaven:    wallhaven.NewClient(),
 		batch:        batch.NewProcessor(),
 		themeWatcher: theme.NewThemeWatcher(),
@@ -560,6 +563,88 @@ func (a *App) ToggleFavorite(path, favType string, data map[string]interface{}) 
 // IsFavorite checks if a path is favorited.
 func (a *App) IsFavorite(path string) bool {
 	return a.favorites.IsFavorite(path)
+}
+
+// ---------------------------------------------------------------------------
+// Wallpaper packs (per-output wallpaper sets)
+// ---------------------------------------------------------------------------
+
+// PacksStatus describes whether pack management is usable and what is active.
+type PacksStatus struct {
+	Available bool     `json:"available"`
+	Outputs   []string `json:"outputs"`
+	Pack      string   `json:"pack"`
+	Scene     string   `json:"scene"`
+}
+
+// GetPacksStatus reports pack support for this machine. Available is false on
+// desktops without the omarchy-wallpaper-pack helper, and the UI hides the
+// feature rather than failing.
+func (a *App) GetPacksStatus() PacksStatus {
+	st := PacksStatus{Available: packs.Available()}
+	if !st.Available {
+		return st
+	}
+	if outputs, err := packs.Outputs(); err == nil {
+		st.Outputs = outputs
+	}
+	st.Pack, st.Scene = packs.Active()
+	return st
+}
+
+// GetPacks returns every wallpaper pack.
+func (a *App) GetPacks() []packs.Pack {
+	return a.packs.List()
+}
+
+// GetPack returns one pack by name.
+func (a *App) GetPack(name string) (*packs.Pack, error) {
+	return a.packs.Get(name)
+}
+
+// CreatePack creates an empty pack. When outputs is empty the currently
+// connected displays are used.
+func (a *App) CreatePack(name string, outputs []string, primary string) (*packs.Pack, error) {
+	if len(outputs) == 0 {
+		detected, err := packs.Outputs()
+		if err != nil {
+			return nil, err
+		}
+		outputs = detected
+	}
+	return a.packs.Create(name, outputs, primary)
+}
+
+// DeletePack removes a pack. Wallpaper files it referenced are left on disk.
+func (a *App) DeletePack(name string) error {
+	return a.packs.Delete(name)
+}
+
+// AddPackScene appends an empty scene to a pack.
+func (a *App) AddPackScene(pack, scene string) error {
+	return a.packs.AddScene(pack, scene)
+}
+
+// RemovePackScene drops a scene from a pack.
+func (a *App) RemovePackScene(pack, scene string) error {
+	return a.packs.RemoveScene(pack, scene)
+}
+
+// AssignPackImage points one output of one scene at an image. An empty image
+// clears that output, letting it fall back to the shared background.
+func (a *App) AssignPackImage(pack, scene, output, image string) error {
+	return a.packs.AssignImage(pack, scene, output, image)
+}
+
+// SetPackBlueprint sets the blueprint applied when the pack is activated.
+func (a *App) SetPackBlueprint(pack, blueprint string) error {
+	return a.packs.SetBlueprint(pack, blueprint)
+}
+
+// ApplyPack activates a pack, optionally at a specific scene. withTheme also
+// applies the pack's blueprint.
+func (a *App) ApplyPack(pack, scene string, withTheme bool) error {
+	return packs.Apply(pack, scene, withTheme)
 }
 
 // ---------------------------------------------------------------------------
