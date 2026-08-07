@@ -144,6 +144,41 @@
         });
     }
 
+    // Scene setting wins, then the pack's, then on. Mirrors Pack.ShuffleFor in
+    // Go and scene_shuffle in the CLI — all three must agree.
+    function shuffleFor(scene: {shuffle?: boolean}): boolean {
+        if (scene.shuffle != null) return scene.shuffle;
+        if (pack?.shuffle != null) return pack.shuffle;
+        return true;
+    }
+
+    async function toggleSceneShuffle(scene: {
+        name: string;
+        shuffle?: boolean;
+    }) {
+        if (!pack) return;
+        const next = !shuffleFor(scene);
+        await withBusy('Set shuffle', async () => {
+            const {SetSceneShuffle} = await import(
+                '../../../../wailsjs/go/main/App'
+            );
+            // Drop the override when it would just restate the pack default.
+            const inherit = (pack!.shuffle ?? true) === next;
+            await SetSceneShuffle(pack!.name, scene.name, next, inherit);
+        });
+    }
+
+    async function togglePackShuffle() {
+        if (!pack) return;
+        const next = !(pack.shuffle ?? true);
+        await withBusy('Set shuffle', async () => {
+            const {SetPackShuffle} = await import(
+                '../../../../wailsjs/go/main/App'
+            );
+            await SetPackShuffle(pack!.name, next);
+        });
+    }
+
     // Applying is delegated to the omarchy-wallpaper-pack CLI, which owns the
     // blueprint-before-scene ordering and the live per-output symlinks.
     async function handleApply(scene: string, withTheme: boolean) {
@@ -215,6 +250,20 @@
             {/if}
 
             <button
+                class="bg-bg-surface border-border hover:bg-bg-hover focus-visible:border-accent active:bg-bg-elevated border px-2 py-1 text-[12px] outline-none transition-colors duration-150 {(pack?.shuffle ??
+                true)
+                    ? 'text-accent'
+                    : 'text-fg-dimmed'}"
+                onclick={togglePackShuffle}
+                disabled={busy}
+                aria-pressed={pack?.shuffle ?? true}
+                title={(pack?.shuffle ?? true)
+                    ? 'Shuffle is on for this pack — each apply deals the images out across your displays. Click to pin images to specific displays.'
+                    : 'Images are pinned to specific displays. Click to shuffle them on every apply.'}
+            >
+                Shuffle {(pack?.shuffle ?? true) ? 'on' : 'off'}
+            </button>
+            <button
                 class="bg-bg-surface border-border text-fg-primary hover:bg-bg-hover border px-2 py-1 text-[12px]"
                 onclick={handleAddScene}
                 disabled={busy}
@@ -268,6 +317,26 @@
                                 >
                             {/if}
 
+                            <button
+                                class="border-border hover:bg-bg-hover focus-visible:border-accent active:bg-bg-elevated border px-1.5 py-0.5 text-[10px] outline-none transition-colors duration-150 {shuffleFor(
+                                    scene
+                                )
+                                    ? 'text-accent'
+                                    : 'text-fg-dimmed'}"
+                                onclick={() => toggleSceneShuffle(scene)}
+                                disabled={busy}
+                                aria-pressed={shuffleFor(scene)}
+                                title={shuffleFor(scene)
+                                    ? 'These images are dealt out across your displays on every apply. Click to pin them.'
+                                    : 'These images are pinned to specific displays. Click to shuffle them.'}
+                            >
+                                {shuffleFor(scene)
+                                    ? 'shuffled'
+                                    : 'pinned'}{scene.shuffle != null
+                                    ? '*'
+                                    : ''}
+                            </button>
+
                             <span class="flex-1"></span>
 
                             <button
@@ -299,7 +368,7 @@
                         </div>
 
                         <div class="flex flex-wrap gap-2">
-                            {#each outputs as output (output)}
+                            {#each outputs as output, i (output)}
                                 {@const path = scene.images?.[output] ?? ''}
                                 {@const slotKey = `${scene.name}|${output}`}
                                 <div class="relative w-40">
@@ -338,11 +407,15 @@
                                         {/if}
 
                                         <!-- Sits on the image, so a fixed scrim
-                                             rather than theme tokens. -->
+                                             rather than theme tokens. A shuffled
+                                             scene must not claim a display it
+                                             will not necessarily get. -->
                                         <span
                                             class="absolute inset-x-0 bottom-0 bg-black/70 px-1 py-0.5 text-left text-[10px] text-white"
                                         >
-                                            {output}
+                                            {shuffleFor(scene)
+                                                ? `#${i + 1}`
+                                                : output}
                                         </span>
                                     </button>
 

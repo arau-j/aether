@@ -24,10 +24,16 @@ import (
 	"sync"
 )
 
-// Scene assigns one image per output name (e.g. "DP-2" -> "/path/to.png").
+// Scene holds the images for one step of a pack. The map is keyed by output
+// name, but when the scene shuffles those keys are only slots — the images are
+// a pool that the CLI deals out across the connected displays on each apply.
+//
+// Shuffle is a *bool so that "not set" (inherit the pack) stays distinct from
+// an explicit false.
 type Scene struct {
-	Name   string            `json:"name"`
-	Images map[string]string `json:"images"`
+	Name    string            `json:"name"`
+	Images  map[string]string `json:"images"`
+	Shuffle *bool             `json:"shuffle,omitempty"`
 }
 
 // Pack is the on-disk pack.json shape. Field names and JSON tags match what the
@@ -38,6 +44,20 @@ type Pack struct {
 	Primary   string   `json:"primary,omitempty"`
 	Outputs   []string `json:"outputs"`
 	Scenes    []Scene  `json:"scenes"`
+	Shuffle   *bool    `json:"shuffle,omitempty"`
+}
+
+// ShuffleFor reports whether a scene randomises which display gets which
+// image. Scene setting wins, then the pack's, then true — the same resolution
+// the omarchy-wallpaper-pack CLI applies, and it must stay in step with it.
+func (p *Pack) ShuffleFor(scene string) bool {
+	if i := p.sceneIndex(scene); i >= 0 && p.Scenes[i].Shuffle != nil {
+		return *p.Scenes[i].Shuffle
+	}
+	if p.Shuffle != nil {
+		return *p.Shuffle
+	}
+	return true
 }
 
 // Service reads and writes packs under a root directory.
@@ -215,6 +235,36 @@ func (s *Service) Delete(name string) error {
 func (s *Service) SetBlueprint(pack, blueprint string) error {
 	return s.mutate(pack, func(p *Pack) error {
 		p.Blueprint = blueprint
+		return nil
+	})
+}
+
+// SetPackShuffle sets the pack default and clears every per-scene override, so
+// the default actually takes effect everywhere (matching the CLI's behaviour).
+func (s *Service) SetPackShuffle(pack string, shuffle bool) error {
+	return s.mutate(pack, func(p *Pack) error {
+		p.Shuffle = &shuffle
+		for i := range p.Scenes {
+			p.Scenes[i].Shuffle = nil
+		}
+		return nil
+	})
+}
+
+// SetSceneShuffle overrides one scene. Passing inherit=true drops the override
+// so the scene follows the pack again.
+func (s *Service) SetSceneShuffle(pack, scene string, shuffle, inherit bool) error {
+	return s.mutate(pack, func(p *Pack) error {
+		i := p.sceneIndex(scene)
+		if i < 0 {
+			return fmt.Errorf("no scene %q in pack %q", scene, pack)
+		}
+		if inherit {
+			p.Scenes[i].Shuffle = nil
+			return nil
+		}
+		v := shuffle
+		p.Scenes[i].Shuffle = &v
 		return nil
 	})
 }

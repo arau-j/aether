@@ -636,6 +636,18 @@ func (a *App) AssignPackImage(pack, scene, output, image string) error {
 	return a.packs.AssignImage(pack, scene, output, image)
 }
 
+// SetPackShuffle sets whether a pack randomises which display gets which
+// wallpaper, and clears any per-scene overrides so the default takes effect.
+func (a *App) SetPackShuffle(pack string, shuffle bool) error {
+	return a.packs.SetPackShuffle(pack, shuffle)
+}
+
+// SetSceneShuffle overrides one scene. inherit drops the override so the scene
+// follows the pack again.
+func (a *App) SetSceneShuffle(pack, scene string, shuffle, inherit bool) error {
+	return a.packs.SetSceneShuffle(pack, scene, shuffle, inherit)
+}
+
 // SetPackBlueprint sets the blueprint applied when the pack is activated.
 func (a *App) SetPackBlueprint(pack, blueprint string) error {
 	return a.packs.SetBlueprint(pack, blueprint)

@@ -242,3 +242,115 @@ func TestDelete(t *testing.T) {
 		t.Error("Get after Delete succeeded, want error")
 	}
 }
+
+func boolPtr(b bool) *bool { return &b }
+
+// The CLI resolves this too, and the two must agree. The bug worth guarding is
+// an explicit false being treated as "unset" — jq's `//` did exactly that.
+func TestShuffleForResolution(t *testing.T) {
+	cases := []struct {
+		name  string
+		pack  *bool
+		scene *bool
+		want  bool
+	}{
+		{"both unset defaults to shuffle", nil, nil, true},
+		{"pack off, scene unset", boolPtr(false), nil, false},
+		{"pack on, scene unset", boolPtr(true), nil, true},
+		{"scene off beats pack on", boolPtr(true), boolPtr(false), false},
+		{"scene on beats pack off", boolPtr(false), boolPtr(true), true},
+		{"scene off, pack unset", nil, boolPtr(false), false},
+		{"scene on, pack unset", nil, boolPtr(true), true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			p := &Pack{
+				Name:    "p",
+				Shuffle: tc.pack,
+				Scenes:  []Scene{{Name: "s", Shuffle: tc.scene}},
+			}
+			if got := p.ShuffleFor("s"); got != tc.want {
+				t.Errorf("ShuffleFor = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestShuffleForUnknownSceneUsesPack(t *testing.T) {
+	p := &Pack{Name: "p", Shuffle: boolPtr(false)}
+	if p.ShuffleFor("nope") {
+		t.Error("unknown scene should fall back to the pack default")
+	}
+}
+
+func TestSetPackShuffleClearsSceneOverrides(t *testing.T) {
+	s := newTestService(t)
+	if _, err := s.Create("p", []string{"DP-1"}, ""); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	_ = s.AddScene("p", "a")
+	_ = s.AddScene("p", "b")
+	if err := s.SetSceneShuffle("p", "a", false, false); err != nil {
+		t.Fatalf("SetSceneShuffle: %v", err)
+	}
+
+	if err := s.SetPackShuffle("p", true); err != nil {
+		t.Fatalf("SetPackShuffle: %v", err)
+	}
+	got, _ := s.Get("p")
+	for _, sc := range got.Scenes {
+		if sc.Shuffle != nil {
+			t.Errorf("scene %q kept an override after setting the pack default", sc.Name)
+		}
+	}
+	if !got.ShuffleFor("a") {
+		t.Error("scene should follow the pack default after the override was cleared")
+	}
+}
+
+func TestSetSceneShuffleInheritDropsOverride(t *testing.T) {
+	s := newTestService(t)
+	if _, err := s.Create("p", []string{"DP-1"}, ""); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	_ = s.AddScene("p", "a")
+	_ = s.SetPackShuffle("p", false)
+	_ = s.SetSceneShuffle("p", "a", true, false)
+	if got, _ := s.Get("p"); !got.ShuffleFor("a") {
+		t.Fatal("override did not take")
+	}
+
+	if err := s.SetSceneShuffle("p", "a", false, true); err != nil {
+		t.Fatalf("inherit: %v", err)
+	}
+	got, _ := s.Get("p")
+	if got.Scenes[0].Shuffle != nil {
+		t.Error("inherit should remove the override")
+	}
+	if got.ShuffleFor("a") {
+		t.Error("scene should follow the pack default (false) after inheriting")
+	}
+}
+
+// An explicit false must survive a write/read cycle rather than being dropped
+// as a zero value.
+func TestShuffleFalseSurvivesRoundTrip(t *testing.T) {
+	s := newTestService(t)
+	if _, err := s.Create("p", []string{"DP-1"}, ""); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	_ = s.AddScene("p", "a")
+	_ = s.SetPackShuffle("p", false)
+	_ = s.SetSceneShuffle("p", "a", false, false)
+
+	got, err := s.Get("p")
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+	if got.Shuffle == nil || *got.Shuffle {
+		t.Errorf("pack shuffle = %v, want explicit false", got.Shuffle)
+	}
+	if got.Scenes[0].Shuffle == nil || *got.Scenes[0].Shuffle {
+		t.Errorf("scene shuffle = %v, want explicit false", got.Scenes[0].Shuffle)
+	}
+}

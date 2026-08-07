@@ -271,6 +271,19 @@ export function SetPackBlueprint(arg1, arg2) {
     return window['go']['main']['App']['SetPackBlueprint'](arg1, arg2);
 }
 
+export function SetPackShuffle(arg1, arg2) {
+    return window['go']['main']['App']['SetPackShuffle'](arg1, arg2);
+}
+
+export function SetSceneShuffle(arg1, arg2, arg3, arg4) {
+    return window['go']['main']['App']['SetSceneShuffle'](
+        arg1,
+        arg2,
+        arg3,
+        arg4
+    );
+}
+
 export function SetWallhavenAPIKey(arg1) {
     return window['go']['main']['App']['SetWallhavenAPIKey'](arg1);
 }

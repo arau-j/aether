@@ -174,6 +174,15 @@ export function SetExtractionMode(arg1: string): Promise<void>;
 
 export function SetPackBlueprint(arg1: string, arg2: string): Promise<void>;
 
+export function SetPackShuffle(arg1: string, arg2: boolean): Promise<void>;
+
+export function SetSceneShuffle(
+    arg1: string,
+    arg2: string,
+    arg3: boolean,
+    arg4: boolean
+): Promise<void>;
+
 export function SetWallhavenAPIKey(arg1: string): Promise<void>;
 
 export function StartBatchProcessing(

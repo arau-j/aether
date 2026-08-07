@@ -374,6 +374,7 @@ export namespace packs {
     export class Scene {
         name: string;
         images: Record<string, string>;
+        shuffle?: boolean;
 
         static createFrom(source: any = {}) {
             return new Scene(source);
@@ -383,6 +384,7 @@ export namespace packs {
             if ('string' === typeof source) source = JSON.parse(source);
             this.name = source['name'];
             this.images = source['images'];
+            this.shuffle = source['shuffle'];
         }
     }
     export class Pack {
@@ -391,6 +393,7 @@ export namespace packs {
         primary?: string;
         outputs: string[];
         scenes: Scene[];
+        shuffle?: boolean;
 
         static createFrom(source: any = {}) {
             return new Pack(source);
@@ -403,6 +406,7 @@ export namespace packs {
             this.primary = source['primary'];
             this.outputs = source['outputs'];
             this.scenes = this.convertValues(source['scenes'], Scene);
+            this.shuffle = source['shuffle'];
         }
 
         convertValues(a: any, classs: any, asMap: boolean = false): any {
